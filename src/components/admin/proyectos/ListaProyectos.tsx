@@ -12,6 +12,7 @@ import { Icono } from "../../Iconos";
 import { Miniatura } from "../campos/medios";
 import { aSlug } from "../campos/tipos";
 import { useDialogos } from "../Dialogos";
+import { InsigniaIngles } from "../ListaContenido";
 
 export type FilaProyecto = {
   id: string;
@@ -22,6 +23,7 @@ export type FilaProyecto = {
   estado: string;
   nuevo: boolean;
   hayBorrador: boolean;
+  ingles?: { publicado: boolean; hayBorrador: boolean } | null;
   /** Posición en Inicio (1, 2, 3...) o null */
   destacado: number | null;
   poster: Medio | null;
@@ -287,6 +289,7 @@ function FilaLista({
             {[p.tipo, p.anio].filter(Boolean).join(" · ")}
             {p.nuevo ? <Insignia color="bg-white/15 text-[var(--jm-suave)]">Sin publicar</Insignia> : !visible && <Insignia color="bg-[#ff9f0a]/15 text-[#ffb340]">Oculto</Insignia>}
             {p.hayBorrador && !p.nuevo && <Insignia color="bg-[var(--jm-calido)]/15 text-[var(--jm-calido)]"><span className="sm:hidden">Con cambios</span><span className="hidden sm:inline">Cambios sin publicar</span></Insignia>}
+            <InsigniaIngles ingles={p.ingles} />
           </span>
         </span>
       </Link>

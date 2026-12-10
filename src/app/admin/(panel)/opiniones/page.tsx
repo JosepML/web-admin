@@ -27,6 +27,7 @@ export default async function Opiniones() {
           estado: String(o.estado),
           nuevo: !o.publicado_en,
           hayBorrador: o.hayBorrador,
+          ingles: o.ingles,
         };
       })}
     />

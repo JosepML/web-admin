@@ -12,7 +12,7 @@ import { revalidarContenido } from "@/lib/datos/revalidar";
 import { dispararDespliegueWeb } from "./desplegar";
 import type { NombreTabla } from "@/lib/datos/cliente";
 import { exigirAdmin } from "./sesion";
-import { TABLAS_CONTENIDO, type Resultado, type TablaContenido } from "./tipos";
+import { TABLAS_CON_IDIOMA, TABLAS_CONTENIDO, type Resultado, type TablaContenido } from "./tipos";
 
 type Generica = Record<string, unknown>;
 
@@ -65,6 +65,8 @@ export type ParaEditar = {
   /** Lo publicado que no vive en la fila: servicios de un proyecto, bloques de una página */
   extras: Generica;
   actualizadoEn: string | null;
+  /** Fichas con versión en inglés: en qué idioma está esta, la otra (si existe) y, en inglés, el original para tenerlo delante */
+  idioma?: { actual: "es" | "en"; otroId: string | null; referencia: Generica | null };
 };
 
 /** Una fila con su borrador y sus extras, para abrir el formulario o el editor */
@@ -86,11 +88,19 @@ export async function cargarParaEditar(tabla: TablaContenido, id: string): Promi
       const { data } = await s.from("bloques").select("id, tipo, visible, datos, orden").eq("pagina_id", id).order("orden");
       extras.bloques = (data ?? []).map(({ id, tipo, visible, datos }) => ({ id, tipo, visible, datos }));
     }
-    return { fila: fila as Generica, borrador: (b?.datos as Generica) ?? null, extras, actualizadoEn: (b?.actualizado_en as string) ?? null };
+    let idioma: ParaEditar["idioma"];
+    if (TABLAS_CON_IDIOMA.has(tabla) && fila) {
+      const actual = fila.idioma === "en" ? "en" : "es";
+      const { data: otra } = await s.from(tabla).select("*").eq("grupo", fila.grupo).eq("idioma", actual === "es" ? "en" : "es").maybeSingle();
+      idioma = { actual, otroId: (otra?.id as string) ?? null, referencia: actual === "en" ? ((otra as Generica) ?? null) : null };
+    }
+    return { fila: fila as Generica, borrador: (b?.datos as Generica) ?? null, extras, actualizadoEn: (b?.actualizado_en as string) ?? null, idioma };
   });
 }
 
-export type FilaLista = Generica & { id: string; hayBorrador: boolean; borrador: Generica | null };
+/** Versión en inglés de una fila de la lista: null si aún no existe */
+export type Ingles = { id: string; publicado: boolean; hayBorrador: boolean } | null;
+export type FilaLista = Generica & { id: string; hayBorrador: boolean; borrador: Generica | null; ingles?: Ingles };
 
 /** Todas las filas de una tabla (también las ocultas y las nuevas), en su orden, marcando las que tienen cambios */
 export async function listar(tabla: TablaContenido): Promise<Resultado<FilaLista[]>> {
@@ -98,14 +108,22 @@ export async function listar(tabla: TablaContenido): Promise<Resultado<FilaLista
     comprobarTabla(tabla);
     const s = await db();
     const conOrden = tabla !== "articulos" && tabla !== "paginas";
-    const consulta = s.from(tabla).select("*");
-    const [{ data, error }, { data: bs }] = await Promise.all([
+    const conIdioma = TABLAS_CON_IDIOMA.has(tabla);
+    // Solo las filas en español: las de inglés cuelgan de ellas (misma `grupo`) y se editan desde su ficha
+    const consulta = conIdioma ? s.from(tabla).select("*").eq("idioma", "es") : s.from(tabla).select("*");
+    const [{ data, error }, { data: bs }, { data: en }] = await Promise.all([
       conOrden ? consulta.order("orden") : tabla === "articulos" ? consulta.order("fecha", { ascending: false }) : consulta.order("creado_en", { ascending: false }),
       s.from("borradores").select("fila_id, datos").eq("tabla", tabla),
+      conIdioma ? s.from(tabla).select("id, grupo, estado").eq("idioma", "en") : Promise.resolve({ data: [] as Generica[] }),
     ]);
     lanzar(error);
     const cambios = new Map((bs ?? []).map((b) => [b.fila_id as string, b.datos as Generica]));
-    return (data ?? []).map((f) => ({ ...(f as Generica), id: f.id as string, hayBorrador: cambios.has(f.id), borrador: cambios.get(f.id) ?? null }));
+    const porGrupo = new Map((en ?? []).map((e) => [e.grupo as string, e as Generica]));
+    return (data ?? []).map((f) => {
+      const e = porGrupo.get(f.grupo as string);
+      const ingles: Ingles = e ? { id: e.id as string, publicado: e.estado === "publicado", hayBorrador: cambios.has(e.id as string) } : null;
+      return { ...(f as Generica), id: f.id as string, hayBorrador: cambios.has(f.id), borrador: cambios.get(f.id) ?? null, ...(conIdioma ? { ingles } : {}) };
+    });
   });
 }
 
@@ -294,6 +312,11 @@ export async function borrar(tabla: TablaContenido, id: string): Promise<Resulta
     const s = await db();
     const { data } = await s.from(tabla).select("estado").eq("id", id).single();
     if (data?.estado === "publicado") throw new Error("Primero ocúltalo; después ya se puede borrar.");
+    // Su versión en inglés se va con ella (sin el original no se vería en ningún sitio)
+    if (TABLAS_CON_IDIOMA.has(tabla)) {
+      const { data: f } = await s.from(tabla).select("grupo, idioma").eq("id", id).single();
+      if (f?.idioma === "es") lanzar((await s.from(tabla).delete().eq("grupo", f.grupo).eq("idioma", "en")).error);
+    }
     lanzar((await s.from(tabla).delete().eq("id", id)).error);
     await revalidarContenido(afectadas(tabla));
     void dispararDespliegueWeb();

@@ -26,6 +26,7 @@ export default async function Canales() {
           estado: String(c.estado),
           nuevo: !c.publicado_en,
           hayBorrador: c.hayBorrador,
+          ingles: c.ingles,
         };
       })}
     />

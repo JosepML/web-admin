@@ -11,7 +11,7 @@ const fecha = (v: unknown) => (typeof v === "string" && v ? new Date(`${v.slice(
 
 export default async function Articulos() {
   const s = await exigirAdmin({ redirigir: "/admin/articulos" });
-  const [r, { data: categorias }] = await Promise.all([listar("articulos"), s.from("categorias_articulo").select("id, nombre")]);
+  const [r, { data: categorias }] = await Promise.all([listar("articulos"), s.from("categorias_articulo").select("id, nombre").eq("idioma", "es")]);
   if (!r.ok) return <p className="text-[#ff6b6b]">{r.error}</p>;
   const filas = r.datos.map((a) => ({ a, d: { ...a, ...(a.borrador ?? {}) } }));
   const medios = await mediosPorId(filas.map(({ d }) => d.imagen_id as string).filter(Boolean));
@@ -30,6 +30,7 @@ export default async function Articulos() {
         estado: String(a.estado),
         nuevo: !a.publicado_en,
         hayBorrador: a.hayBorrador,
+        ingles: a.ingles,
         miniatura: (medios.ok ? medios.datos[String(d.imagen_id)] : null) ?? null,
         ruta: a.slug ? RUTAS.articulo(String(a.slug)) : null,
       }))}

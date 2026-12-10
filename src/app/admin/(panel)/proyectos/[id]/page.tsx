@@ -11,8 +11,8 @@ export default async function EditarProyecto({ params }: { params: Promise<{ id:
   const s = await exigirAdmin({ redirigir: `/admin/proyectos/${id}` });
   const [r, { data: tipos }, { data: servicios }] = await Promise.all([
     cargarParaEditar("proyectos", id),
-    s.from("tipos_proyecto").select("id, nombre").order("orden"),
-    s.from("servicios").select("id, nombre").order("orden"),
+    s.from("tipos_proyecto").select("id, nombre").eq("idioma", "es").order("orden"),
+    s.from("servicios").select("id, nombre").eq("idioma", "es").order("orden"),
   ]);
   if (!r.ok) notFound();
   return (

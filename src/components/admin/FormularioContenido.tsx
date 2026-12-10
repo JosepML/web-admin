@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { cambiarVisible, descartar, publicar, restaurar, revisiones, type ParaEditar, type Revision } from "@/lib/admin/contenido";
-import type { TablaContenido } from "@/lib/admin/tipos";
+import { TRADUCIBLES, type TablaContenido } from "@/lib/admin/tipos";
 import { CURVA } from "@/styles/movimiento";
 import { Icono } from "../Iconos";
 import { Campos, ProveedorOpciones } from "./campos/Campos";
@@ -49,9 +49,33 @@ function normalizar(v: unknown, sinOrden: boolean) {
   return JSON.stringify(v);
 }
 
-export function FormularioContenido({ tabla, id, inicial, secciones, opciones = {}, volver, rutaPublica, titulo, sinOrden = [] }: Props) {
+/** «En español: …» bajo cada campo de la versión inglesa, para tener el original delante */
+function conOriginal(c: Campo, ref: Datos): Campo {
+  const v = ref[c.clave];
+  if ((c.tipo === "texto" || c.tipo === "largo") && typeof v === "string" && v.trim()) {
+    const corto = v.length > 260 ? `${v.slice(0, 260)}…` : v;
+    return { ...c, placeholder: c.tipo === "texto" ? v : c.placeholder, ayuda: `En español: «${corto}»` };
+  }
+  return c;
+}
+
+/** En inglés solo se ven los campos que se traducen (lo demás sale siempre del español) */
+function seccionesIngles(tabla: TablaContenido, secciones: SeccionFormulario[], ref: Datos): SeccionFormulario[] {
+  const traducibles = new Set(TRADUCIBLES[tabla] ?? []);
+  return secciones
+    .map((s) => ({ ...s, campos: s.campos.filter((c) => traducibles.has(c.clave)).map((c) => conOriginal(c, ref)) }))
+    .filter((s) => s.campos.length);
+}
+
+export function FormularioContenido({ tabla, id, inicial, secciones: seccionesTodas, opciones = {}, volver, rutaPublica: rutaEs, titulo, sinOrden = [] }: Props) {
   const router = useRouter();
   const { confirmar, avisar } = useDialogos();
+  const idioma = inicial.idioma;
+  const enIngles = idioma?.actual === "en";
+  const referencia = useMemo<Datos>(() => idioma?.referencia ?? {}, [idioma]);
+  const secciones = useMemo(() => (enIngles ? seccionesIngles(tabla, seccionesTodas, referencia) : seccionesTodas), [enIngles, tabla, seccionesTodas, referencia]);
+  // La vista previa del panel es la web en español
+  const rutaPublica = enIngles ? undefined : rutaEs;
   const claves = useMemo(() => clavesDe(secciones), [secciones]);
 
   const [base, setBase] = useState(inicial);
@@ -140,7 +164,7 @@ export function FormularioContenido({ tabla, id, inicial, secciones, opciones = 
                 <Icono nombre="izquierda" />
               </Link>
               <div className="min-w-0 flex-1">
-                <h1 className="truncate text-lg font-extrabold tracking-tight sm:text-xl">{titulo(datos) || "Sin título"}</h1>
+                <h1 className="truncate text-lg font-extrabold tracking-tight sm:text-xl">{titulo(datos) || (enIngles ? titulo(referencia) : "") || "Sin título"}</h1>
                 <p className={`flex items-center gap-1.5 text-xs ${guardado.estado === "error" ? "text-[#ff6b6b]" : "text-[var(--jm-tenue)]"}`} aria-live="polite">
                   <Estado nuevo={nuevo} oculto={oculto} />
                   <span>·</span>
@@ -148,6 +172,7 @@ export function FormularioContenido({ tabla, id, inicial, secciones, opciones = 
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
+                {idioma && <SelectorIdioma tabla={tabla} id={id} idioma={idioma.actual} otroId={idioma.otroId} />}
                 {ruta && (
                   <a href={`/admin/vista-previa?ruta=${encodeURIComponent(ruta)}`} target="_blank" rel="noreferrer" className="boton boton-suave px-4 py-2 text-sm" title="Abre la página con tus cambios sin publicar">
                     <Icono nombre="ojo" className="h-4 w-4" />
@@ -186,6 +211,12 @@ export function FormularioContenido({ tabla, id, inicial, secciones, opciones = 
             </nav>
 
             <div className="flex min-w-0 flex-col gap-4">
+              {enIngles && (
+                <p className="cristal rounded-[24px] px-5 py-4 text-sm leading-relaxed text-[var(--jm-suave)]">
+                  <strong className="text-[var(--jm-texto)]">Versión en inglés.</strong> Aquí solo están los textos: fotos, vídeos, orden y lo demás salen
+                  siempre de la versión en español. Lo que dejes vacío se ve en español en la web inglesa.
+                </p>
+              )}
               {secciones.map((s, i) => (
                 <motion.section
                   key={s.id}
@@ -207,11 +238,17 @@ export function FormularioContenido({ tabla, id, inicial, secciones, opciones = 
                 <h2 className="text-lg font-extrabold tracking-tight">Visibilidad</h2>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
                   <p className="max-w-md text-sm text-[var(--jm-suave)]">
-                    {nuevo
-                      ? "Aún no se ve en la web. Publica cuando esté listo."
-                      : oculto
-                        ? "Está oculto: no se ve en la web, pero no se pierde nada."
-                        : "Se ve en la web. Puedes ocultarlo sin borrarlo."}
+                    {enIngles
+                      ? nuevo
+                        ? "La traducción aún no se ve: mientras tanto, la web en inglés enseña el texto en español. Publica cuando esté lista."
+                        : oculto
+                          ? "La traducción está oculta: la web en inglés enseña el texto en español."
+                          : "La traducción se ve en la web en inglés. Si la ocultas, se verá el español."
+                      : nuevo
+                        ? "Aún no se ve en la web. Publica cuando esté listo."
+                        : oculto
+                          ? "Está oculto: no se ve en la web, pero no se pierde nada."
+                          : "Se ve en la web. Puedes ocultarlo sin borrarlo."}
                   </p>
                   {!nuevo && (
                     <button type="button" onClick={alternarVisible} className="boton boton-suave px-4 py-2 text-sm">
@@ -236,6 +273,28 @@ export function FormularioContenido({ tabla, id, inicial, secciones, opciones = 
         </div>
       </ProveedorOpciones>
     </ProveedorMedios>
+  );
+}
+
+/** ES | EN en la cabecera del formulario: salta a la otra versión (la inglesa se crea la primera vez) */
+function SelectorIdioma({ tabla, id, idioma, otroId }: { tabla: TablaContenido; id: string; idioma: "es" | "en"; otroId: string | null }) {
+  const enlace = (i: "es" | "en") => (i === idioma ? null : otroId ? `/admin/${tabla}/${otroId}` : i === "en" ? `/admin/traducir?tabla=${tabla}&id=${id}` : null);
+  return (
+    <span role="group" aria-label="Idioma" className="mr-1 flex items-center gap-0.5 rounded-full border border-[var(--jm-borde)] p-0.5 text-xs font-semibold tracking-[0.06em]">
+      {(["es", "en"] as const).map((i) => {
+        const href = enlace(i);
+        const clase = `rounded-full px-3 py-1.5 ${i === idioma ? "bg-[var(--jm-texto)] text-black" : "text-[var(--jm-suave)] hover:text-[var(--jm-texto)]"}`;
+        return href ? (
+          <Link key={i} href={href} className={clase} title={i === "en" ? (otroId ? "Ver la versión en inglés" : "Crear la versión en inglés") : "Volver al español"}>
+            {i.toUpperCase()}
+          </Link>
+        ) : (
+          <span key={i} aria-current="true" className={clase}>
+            {i.toUpperCase()}
+          </span>
+        );
+      })}
+    </span>
   );
 }
 

@@ -31,6 +31,8 @@ export type FilaContenido = {
   ruta?: string | null;
   /** Id del grupo al que pertenece, si la lista va separada en apartados (ver `grupos`) */
   grupo?: string;
+  /** Versión inglesa: undefined si la tabla no se traduce, null si aún no existe */
+  ingles?: { publicado: boolean; hayBorrador: boolean } | null;
 };
 
 /** Apartado de una lista separada (por ejemplo, clientes míos y clientes de JUNO) */
@@ -246,6 +248,7 @@ function Fila({ p, base, ordenable, alSoltar, alVisible, alDuplicar, alBorrar }:
                 <span className="hidden sm:inline">Cambios sin publicar</span>
               </Insignia>
             )}
+            <InsigniaIngles ingles={p.ingles} />
           </span>
         </span>
       </Link>
@@ -257,6 +260,14 @@ function Fila({ p, base, ordenable, alSoltar, alVisible, alDuplicar, alBorrar }:
       </div>
     </Reorder.Item>
   );
+}
+
+/** Estado de la traducción: EN (se ve), EN pendiente (creada sin publicar o con cambios) o sin inglés */
+export function InsigniaIngles({ ingles }: { ingles?: { publicado: boolean; hayBorrador: boolean } | null }) {
+  if (ingles === undefined) return null;
+  if (!ingles) return <Insignia color="bg-white/[0.06] text-[var(--jm-tenue)]">Sin inglés</Insignia>;
+  if (!ingles.publicado) return <Insignia color="bg-white/15 text-[var(--jm-suave)]">EN sin publicar</Insignia>;
+  return <Insignia color={ingles.hayBorrador ? "bg-[var(--jm-calido)]/15 text-[var(--jm-calido)]" : "bg-[#30d158]/15 text-[#5be37d]"}>{ingles.hayBorrador ? "EN con cambios" : "EN"}</Insignia>;
 }
 
 export function Insignia({ color, children }: { color: string; children: React.ReactNode }) {

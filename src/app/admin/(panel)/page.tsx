@@ -26,13 +26,13 @@ export default async function Resumen() {
   const s = await exigirAdmin({ redirigir: "/admin" });
   const [{ data: borradores }, { data: proyectos }, { data: paginas }, { data: articulos }, { data: servicios }, { data: clientes }, { data: opiniones }, { data: canales }, { count: nuevos }] = await Promise.all([
     s.from("borradores").select("tabla, fila_id, actualizado_en").order("actualizado_en", { ascending: false }),
-    s.from("proyectos").select("id, titulo, slug, estado"),
-    s.from("paginas").select("id, titulo, slug"),
-    s.from("articulos").select("id, titulo, slug"),
-    s.from("servicios").select("id, nombre, slug"),
+    s.from("proyectos").select("id, titulo, slug, estado").eq("idioma", "es"),
+    s.from("paginas").select("id, titulo, slug").eq("idioma", "es"),
+    s.from("articulos").select("id, titulo, slug").eq("idioma", "es"),
+    s.from("servicios").select("id, nombre, slug").eq("idioma", "es"),
     s.from("clientes").select("id, nombre"),
-    s.from("opiniones").select("id, autor"),
-    s.from("canales").select("id, nombre"),
+    s.from("opiniones").select("id, autor").eq("idioma", "es"),
+    s.from("canales").select("id, nombre").eq("idioma", "es"),
     s.from("mensajes").select("id", { count: "exact", head: true }).eq("estado", "nuevo"),
   ]);
   const filas = new Map<string, { id: string; titulo: string; slug?: string }>([

@@ -27,6 +27,7 @@ export default async function Servicios() {
         estado: String(s.estado),
         nuevo: !s.publicado_en,
         hayBorrador: s.hayBorrador,
+        ingles: s.ingles,
         miniatura: (medios.ok ? medios.datos[String(d.imagen_id)] : null) ?? null,
         ruta: s.slug ? RUTAS.servicio(String(s.slug)) : null,
       }))}

@@ -10,7 +10,7 @@ export default async function Proyectos() {
   const s = await exigirAdmin({ redirigir: "/admin/proyectos" });
   const [r, { data: tipos }, { data: servicios }, { data: enlaces }] = await Promise.all([
     listar("proyectos"),
-    s.from("tipos_proyecto").select("id, nombre"),
+    s.from("tipos_proyecto").select("id, nombre").eq("idioma", "es"),
     s.from("servicios").select("id, nombre, orden").eq("idioma", "es").order("orden"),
     s.from("proyecto_servicios").select("proyecto_id, servicio_id, orden, destacado"),
   ]);
@@ -46,6 +46,7 @@ export default async function Proyectos() {
           estado: p.estado as string,
           nuevo: !p.publicado_en,
           hayBorrador: p.hayBorrador,
+          ingles: p.ingles,
           destacado: (p.destacado_orden as number | null) ?? null,
           poster: m ?? null,
         };

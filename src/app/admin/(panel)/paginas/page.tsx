@@ -16,7 +16,7 @@ type FilaPagina = { id: string; titulo: string; slug: string; estado: string };
 export default async function Paginas() {
   const s = await exigirAdmin({ redirigir: "/admin/paginas" });
   const [{ data: paginas }, { data: borradores }, { data: tarjetas }] = await Promise.all([
-    s.from("paginas").select("id, titulo, slug, estado").order("creado_en"),
+    s.from("paginas").select("id, titulo, slug, estado, grupo, idioma").order("creado_en"),
     s.from("borradores").select("fila_id").eq("tabla", "paginas"),
     s.from("bloques").select("datos").eq("tipo", "filmmaker"),
   ]);
