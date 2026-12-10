@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { InsigniaIngles } from "@/components/admin/ListaContenido";
 import { Icono } from "@/components/Iconos";
 import { exigirAdmin } from "@/lib/admin/sesion";
 import { rutaPagina } from "@/lib/rutas";
@@ -11,7 +12,7 @@ const CON_PLANTILLA = new Set(["trabajos", "recreaciones"]);
 /** Orden de los grupos de la lista */
 const PRINCIPALES = ["inicio", "sobre-mi", "trabajos", "recreaciones", "juno-media"];
 
-type FilaPagina = { id: string; titulo: string; slug: string; estado: string };
+type FilaPagina = { id: string; titulo: string; slug: string; estado: string; grupo: string; idioma: string };
 
 export default async function Paginas() {
   const s = await exigirAdmin({ redirigir: "/admin/paginas" });
@@ -30,7 +31,13 @@ export default async function Paginas() {
     return i < 0 ? 999 : i;
   };
   const conCambios = new Set((borradores ?? []).map((b) => b.fila_id));
-  const todas = (paginas ?? []) as FilaPagina[];
+  const filas = (paginas ?? []) as FilaPagina[];
+  // La lista es de las páginas en español; la inglesa de cada una se abre desde su ficha
+  const todas = filas.filter((p) => p.idioma === "es");
+  const inglesDe = (p: FilaPagina) => {
+    const en = filas.find((x) => x.idioma === "en" && x.grupo === p.grupo);
+    return en ? { publicado: en.estado === "publicado", hayBorrador: conCambios.has(en.id) } : null;
+  };
   const principales = PRINCIPALES.flatMap((slug) => todas.filter((p) => p.slug === slug));
   const especialidades = todas.filter((p) => p.slug.startsWith("filmmaker-")).sort((a, b) => posicion(a.slug) - posicion(b.slug));
   const otras = todas.filter((p) => !principales.includes(p) && !especialidades.includes(p));
@@ -47,6 +54,9 @@ export default async function Paginas() {
             {ruta}
             {p.estado !== "publicado" && <span className="ml-2 text-[#ffb340]">· oculta</span>}
             {conCambios.has(p.id) && <span className="ml-2 text-[var(--jm-calido)]">· cambios sin publicar</span>}
+            <span className="ml-2 inline-block align-middle">
+              <InsigniaIngles ingles={inglesDe(p)} />
+            </span>
           </span>
         </span>
         <span className="flex flex-wrap justify-end gap-1.5">

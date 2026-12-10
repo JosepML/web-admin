@@ -45,7 +45,11 @@ export function textosDeBloque(tipo: string, datos: Record<string, unknown>): Te
 
   const recorrerObjeto = (obj: unknown, ruta: Ruta, lista: Campo[] | undefined, prefijo: string) => {
     if (!obj || typeof obj !== "object" || Array.isArray(obj)) return recorrer(obj, ruta, undefined, prefijo);
-    for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
+    // En el orden de los campos del formulario español (y lo demás detrás)
+    const claves = Object.keys(obj as Record<string, unknown>);
+    const orden = lista ? [...lista.map((c) => c.clave).filter((k) => claves.includes(k)), ...claves.filter((k) => !lista.some((c) => c.clave === k))] : claves;
+    for (const k of orden) {
+      const v = (obj as Record<string, unknown>)[k];
       if (NO_TEXTO.has(k)) continue;
       const campo = lista?.find((c) => c.clave === k);
       // Con descripción de campos, lo que no aparece en ella no se edita (claves internas)

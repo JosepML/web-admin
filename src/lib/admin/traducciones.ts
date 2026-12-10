@@ -5,7 +5,6 @@
 // orden, años, vídeos... salen siempre del español, y un texto vacío en inglés se ve en español.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { revalidarContenido } from "@/lib/datos/revalidar";
 import { exigirAdmin } from "./sesion";
 import { TABLAS_CON_IDIOMA, TRADUCIBLES, type Resultado, type TablaContenido } from "./tipos";
 
@@ -43,7 +42,7 @@ export async function crearTraduccion(tabla: TablaContenido, idEs: string): Prom
     fila.estado = "borrador";
     const { data, error: e2 } = await s.from(tabla).insert(fila).select("id").single();
     if (e2) throw new Error(e2.message);
-    await revalidarContenido([tabla]);
+    // Nace sin publicar: la web no cambia, no hace falta refrescar nada (y esto se llama al abrir una página)
     return { ok: true, datos: { id: data!.id as string } };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
